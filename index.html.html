@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Utah Health Service Distribution</title>
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+
+html, body{
+    margin:0;
+    height:100%;
+    font-family:Arial, sans-serif;
+}
+
+header{
+    background:#1f4e79;
+    color:white;
+    text-align:center;
+    padding:15px;
+}
+
+header h1{
+    margin:0;
+}
+
+header h2{
+    margin:8px 0;
+    font-size:20px;
+    font-weight:normal;
+}
+
+#map{
+    height:calc(100vh - 180px);
+}
+
+footer{
+    text-align:center;
+    padding:10px;
+    background:#f2f2f2;
+}
+
+.legend{
+    background:white;
+    padding:10px;
+    border-radius:5px;
+    box-shadow:0 0 6px rgba(0,0,0,.3);
+}
+
+</style>
+
+</head>
+<body>
+
+<header>
+    <h1>Utah Health Service Distribution</h1>
+    <h2>Assessing Access to EMS and Licensed Health Care Facilities in Utah</h2>
+    <h3>Author: Baylee Mauer</h3>
+</header>
+
+<div id="map"></div>
+
+<footer>
+Data Sources: Utah Department of Health and Human Services and UGRC SGID
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+var map = L.map('map').setView([39.3,-111.7],7);
+
+L.tileLayer(
+'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+{
+attribution:'Esri'
+}
+).addTo(map);
+
+function popupTable(properties){
+
+let html = "<table>";
+
+for (let key in properties){
+html += "<tr><td><b>" + key +
+"</b></td><td>" +
+properties[key] +
+"</td></tr>";
+}
+
+html += "</table>";
+
+return html;
+}
+
+var overlays = {};
+
+fetch('utah_boundary.geojson')
+.then(r => r.json())
+.then(data => {
+
+var boundary = L.geoJSON(data,{
+style:{
+color:'black',
+weight:4,
+fillOpacity:0
+}
+});
+
+boundary.addTo(map);
+
+overlays["Utah Boundary"] = boundary;
+
+});
+
+fetch('districts.geojson')
+.then(r => r.json())
+.then(data => {
+
+var districts = L.geoJSON(data,{
+style:{
+color:'black',
+weight:2,
+fillOpacity:0
+},
+onEachFeature:function(feature,layer){
+layer.bindPopup(
+popupTable(feature.properties)
+);
+}
+});
+
+districts.addTo(map);
+
+overlays["Health Care Districts"] = districts;
+
+});
+
+fetch('healthcare.geojson')
+.then(r => r.json())
+.then(data => {
+
+var healthcare = L.geoJSON(data,{
+
+pointToLayer:function(feature,latlng){
+
+return L.circleMarker(latlng,{
+radius:5,
+fillColor:'blue',
+color:'darkblue',
+weight:1,
+fillOpacity:1
+});
+
+},
+
+onEachFeature:function(feature,layer){
+
+layer.bindPopup(
+popupTable(feature.properties)
+);
+
+}
+
+});
+
+healthcare.addTo(map);
+
+overlays["Healthcare Facilities"] = healthcare;
+
+});
+
+fetch('ems.geojson')
+.then(r => r.json())
+.then(data => {
+
+var ems = L.geoJSON(data,{
+
+pointToLayer:function(feature,latlng){
+
+return L.circleMarker(latlng,{
+radius:5,
+fillColor:'red',
+color:'darkred',
+weight:1,
+fillOpacity:1
+});
+
+},
+
+onEachFeature:function(feature,layer){
+
+layer.bindPopup(
+popupTable(feature.properties)
+);
+
+}
+
+});
+
+ems.addTo(map);
+
+overlays["EMS"] = ems;
+
+L.control.layers(null,overlays).addTo(map);
+
+});
+
+var legend = L.control({position:'bottomright'});
+
+legend.onAdd = function(){
+
+var div = L.DomUtil.create('div','legend');
+
+div.innerHTML =
+"<b>Legend</b><br>" +
+"<span style='color:red;'>●</span> EMS<br>" +
+"<span style='color:blue;'>●</span> Healthcare Facilities<br>" +
+"<span style='color:black;'>―</span> Districts";
+
+return div;
+
+};
+
+legend.addTo(map);
+
+</script>
+
+</body>
+</html>
